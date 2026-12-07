@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ProjectStatus {
+  active
+  archived
+}
+
+enum RecurrenceRule {
+  none
+  daily
+  weekly
+}
+
+model Workspace {
+  id         String    @id @default(cuid())
+  name       String
+  slug       String    @unique
+  themeColor String
+  createdAt  DateTime  @default(now())
+
+  projects   Project[]
+  notes      Note[]
+  tasks      Task[]
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  workspaceId String
+  name        String
+  color       String        @default("#64748B")
+  status      ProjectStatus @default(active)
+  createdAt   DateTime      @default(now())
+
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  notes       Note[]
+  tasks       Task[]
+
+  @@index([workspaceId, status])
+}
+
+model Note {
+  id          String    @id @default(cuid())
+  workspaceId String
+  projectId   String?
+  title       String
+  contentMd   String    @default("")
+  isInbox     Boolean   @default(true)
+  isPinned    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks       Task[]
+
+  @@index([workspaceId, isInbox, updatedAt])
+  @@index([workspaceId, isPinned])
+  @@index([projectId])
+}
+
+model Task {
+  id          String         @id @default(cuid())
+  workspaceId String
+  projectId   String?
+  noteId      String?
+  title       String
+  dueDate     DateTime?
+  timeBlock   String?
+  recurrence  RecurrenceRule @default(none)
+  isDone      Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  note        Note?     @relation(fields: [noteId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, isDone, dueDate])
+  @@index([projectId])
+  @@index([noteId])
+}
